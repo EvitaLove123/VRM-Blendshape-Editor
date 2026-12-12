@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Aster VRM Blendshape Editor</title>
+<style>
+:root{color-scheme:dark;--bg:#242629;--panel:#303236;--panel2:#27292c;--line:#17191b;--muted:#aeb2b7;--accent:#68a9d8;--text:#e5e7e9}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:13px Arial,sans-serif}
+#app{height:100dvh;display:grid;grid-template-columns:minmax(250px,36fr) minmax(230px,25fr) minmax(290px,39fr);grid-template-rows:minmax(0,1fr) 34px;gap:3px;padding:4px}
+.panel{min-width:0;min-height:0;background:var(--panel);border:1px solid #191b1d;display:flex;flex-direction:column;overflow:hidden}
+.panel-head{height:34px;flex:none;background:#383a3d;border-bottom:1px solid #191b1d;display:flex;align-items:center;gap:8px;padding:0 10px;font-weight:600}
+.panel-head .spacer{flex:1}.tab{height:100%;display:flex;align-items:center;padding:0 9px;border-right:1px solid #222;color:#d8dadd}.tab.active{background:#2b2d30}
+.toolbar{display:flex;gap:6px;align-items:center;padding:7px;border-bottom:1px solid #1d1f21;flex:none}
+button,.filebtn{background:#4b4e52;color:#f4f4f4;border:1px solid #686b6f;border-radius:2px;padding:6px 10px;font-size:12px;cursor:pointer}button:hover{background:#5b6065}button.primary{background:#577e9b;border-color:#75a9cf}
+#assetTree{height:32%;overflow:auto;border-bottom:1px solid #17191b;padding:8px;color:#c9cdd1}
+.tree-row{padding:5px 4px;cursor:pointer;white-space:nowrap}.tree-row:hover,.tree-row.selected{background:#42464b}
+#assetGrid{flex:1;overflow:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));align-content:start;gap:9px}
+.asset{height:90px;border:1px solid #494c50;background:#292b2e;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:#d6d9dc;text-align:center;padding:5px;overflow:hidden}
+.asset .glyph{font-size:27px;color:#9ba9b5}.asset small{font-size:10px;overflow-wrap:anywhere}
+#viewport{position:relative;flex:1;min-height:0;background:radial-gradient(ellipse at 50% 35%,#64727d,#252b31 70%);overflow:hidden}
+#viewCanvas{width:100%;height:100%;display:block}
+.viewtools{position:absolute;top:8px;left:8px;display:flex;gap:5px;z-index:2}.viewtools button{padding:5px 8px;background:#3b4148cc}
+#emptyHint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#d4d9dd;pointer-events:none;text-shadow:0 1px 3px #000}
+#search{width:100%;background:#25272a;border:1px solid #17191b;color:white;padding:8px;margin:7px 0}
+#properties{flex:1;overflow:auto;padding:8px}
+.section{border:1px solid #1b1d1f;margin-bottom:8px}.section-title{background:#3a3d40;padding:7px;font-weight:bold}
+.control{display:grid;grid-template-columns:minmax(105px,1fr) minmax(70px,1.2fr) 48px;align-items:center;gap:7px;padding:5px 6px;border-bottom:1px solid #393b3e}
+.control label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d7dadd;font-size:11px}
+.control input[type=range]{width:100%;accent-color:#aeb8c0}.control input[type=number]{width:48px;background:#202225;border:1px solid #17191b;color:#fff;padding:4px;text-align:right}
+.console{grid-column:1/4;display:flex;align-items:center;gap:10px;background:#303236;border:1px solid #17191b;padding:0 10px;min-width:0;font-size:11px}.console strong{white-space:nowrap}.console #log{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c5cbd0}
+input[type=file]{display:none}.hidden{display:none!important}
+@media(max-width:760px){
+ #app{grid-template-columns:1fr;grid-template-rows:34px minmax(0,1fr) 34px;gap:3px;padding:3px}
+ #left,#right{display:none}#center{grid-row:2}#center .panel-head{height:34px}
+ #mobileTabs{display:flex!important;grid-row:1;background:#383a3d;justify-content:space-around;align-items:center}
+ #mobileTabs button{flex:1;margin:2px;padding:7px 2px}
+ .console{grid-row:3;grid-column:1}
+ body.show-left #left,body.show-right #right{display:flex;position:absolute;inset:40px 3px 40px;z-index:5}
+ body.show-left #center,body.show-right #center{display:none}
+}
+@media(max-width:760px) and (orientation:landscape){#app{grid-template-columns:minmax(190px,36fr) minmax(180px,25fr) minmax(220px,39fr);grid-template-rows:minmax(0,1fr) 30px}#left,#right{display:flex}#center{grid-row:1}#mobileTabs{display:none!important}.console{grid-row:2}}
+#mobileTabs{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="mobileTabs"><button onclick="mobilePanel('left')">Assets</button><button onclick="mobilePanel('center')">Preview</button><button onclick="mobilePanel('right')">Properties</button></div>
+<section class="panel" id="left">
+ <div class="panel-head"><span class="tab active">Asset Browser</span><span class="tab">Log Console</span><span class="spacer"></span><span>☰</span></div>
+ <div class="toolbar"><button class="primary" id="importBtn">IMPORT VRM</button><input id="fileInput" type="file" accept=".vrm,.glb,.gltf"></div>
+ <div id="assetTree"><div class="tree-row selected">▾ 📁 Loaded Project</div><div class="tree-row">　📁 Meshes</div><div class="tree-row">　📁 Materials</div><div class="tree-row">　📁 Textures</div><div class="tree-row">　📁 BlendShapes</div><div class="tree-row">　📁 Expressions</div><div class="tree-row">　📁 Skeleton</div></div>
+ <div class="toolbar"><span>Assets</span><span class="spacer"></span><input id="assetSearch" placeholder="Search" style="width:48%;background:#242629;color:white;border:1px solid #191b1d;padding:5px"></div>
+ <div id="assetGrid"><div class="asset"><span class="glyph">📁</span><small>Import a VRM to browse assets</small></div></div>
+</section>
+<section class="panel" id="center">
+ <div class="panel-head"><span class="tab active">Asset Preview</span><span class="spacer"></span><span id="modelName">No model loaded</span><span>⚙</span></div>
+ <div id="viewport"><canvas id="viewCanvas"></canvas><div class="viewtools"><button id="perspBtn">Persp</button><button id="frameBtn">Frame</button><button id="faceBtn">Face View</button></div><div id="emptyHint">Import a VRM model<br>to start editing blendshapes</div></div>
+ <div class="toolbar"><button id="rotateBtn">Orbit</button><button id="resetCamera">Reset Camera</button><span class="spacer"></span><small id="modelInfo">VRM 0.x / VRM 1.0</small></div>
+</section>
+<section class="panel" id="right">
+ <div class="panel-head"><span class="tab active">Property Editor</span><span class="spacer"></span><span>▣ ↶</span></div>
+ <div class="toolbar"><input id="search" placeholder="Search blend shapes, expressions, meshes..."></div>
+ <div id="properties">
+  <div class="section"><div class="section-title">Blend shapes <span id="shapeCount" style="float:right;color:#b9c0c6;font-weight:normal">0</span></div><div id="blendControls"><div style="padding:14px;color:#aeb2b7">Load a VRM model to display its morph targets.</div></div></div>
+  <div class="section"><div class="section-title">VRM Expressions</div><div id="expressionControls"><div style="padding:12px;color:#aeb2b7">Expressions will appear here.</div></div></div>
+ </div>
+ <div class="toolbar"><button id="resetAll">Reset All</button><button id="exportPreset">Export Preset JSON</button></div>
+</section>
+<div class="console"><strong>Command ▾</strong><span id="log">Ready. Import a VRM file to begin.</span><span class="spacer"></span><strong>Editor Engine ▾</strong><span>●</span><span>Blendshape Editor</span></div>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.3.0/lib/three-vrm.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {VRMLoaderPlugin,VRMUtils} from '@pixiv/three-vrm';
+const canvas=document.querySelector('#viewCanvas'), viewport=document.querySelector('#viewport');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x59636c);
+const camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(0,1.35,3.5);
+const controls=new OrbitControls(camera,canvas);controls.target.set(0,1,0);controls.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x566070,2));const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(2,4,3);scene.add(key);
+const floor=new THREE.GridHelper(10,20,0x87939b,0x59636c);floor.position.y=0;scene.add(floor);
+let currentVRM=null,currentRoot=null,morphRows=[],expressionRows=[];
+function log(s){document.querySelector('#log').textContent=s}
+function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(viewport);resize();
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+function clean(){if(currentRoot){scene.remove(currentRoot);currentRoot.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of (Array.isArray(o.material)?o.material:[o.material]))m.dispose()}})}currentVRM=null;currentRoot=null;morphRows=[];expressionRows=[]}
+function addControl(container,label,get,set){const row=document.createElement('div');row.className='control';const l=document.createElement('label');l.textContent=label;l.title=label;const range=document.createElement('input');range.type='range';range.min=0;range.max=100;range.step=1;const num=document.createElement('input');num.type='number';num.min=0;num.max=100;num.value=Math.round(get()*100);range.value=num.value;function apply(v){v=Math.max(0,Math.min(100,Number(v)||0));range.value=num.value=v;set(v/100)}range.addEventListener('input',()=>apply(range.value));num.addEventListener('change',()=>apply(num.value));row.append(l,range,num);container.append(row)}
+function buildAssets(vrm){const grid=document.querySelector('#assetGrid');grid.innerHTML='';const items=[['🧍','Model'],['🧩','Meshes'],['🎨','Materials'],['🖼','Textures'],['◉','Morph Targets'],['☺','Expressions'],['🦴','Skeleton']];for(const [g,n] of items){const el=document.createElement('div');el.className='asset';el.innerHTML='<span class="glyph">'+g+'</span><small>'+n+'</small>';grid.append(el)}}
+function buildControls(vrm){const box=document.querySelector('#blendControls'),expr=document.querySelector('#expressionControls');box.innerHTML='';expr.innerHTML='';morphRows=[];expressionRows=[];
+vrm.scene.traverse(o=>{if(o.isMesh&&o.morphTargetDictionary&&o.morphTargetInfluences){for(const [name,index] of Object.entries(o.morphTargetDictionary)){const label=o.name+'/'+name;const set=v=>{o.morphTargetInfluences[index]=v};addControl(box,label,()=>o.morphTargetInfluences[index]||0,set);morphRows.push({name:label,mesh:o.name,index})}}});
+const manager=vrm.expressionManager;const expressions=manager?.expressions||[];for(const exp of expressions){const name=exp.expressionName||exp.name||'Expression';addControl(expr,name,()=>manager.getValue(name)||0,v=>manager.setValue(name,v));expressionRows.push(name)}
+document.querySelector('#shapeCount').textContent=morphRows.length+' targets';if(!morphRows.length)box.innerHTML='<div style="padding:12px;color:#aeb2b7">No mesh morph targets found.</div>';if(!expressions.length)expr.innerHTML='<div style="padding:12px;color:#aeb2b7">No VRM expressions found.</div>'}
+async function loadFile(file){if(!file)return;log('Loading '+file.name+' ...');try{clean();const url=URL.createObjectURL(file);const loader=new GLTFLoader();loader.register(p=>new VRMLoaderPlugin(p));const gltf=await loader.loadAsync(url);URL.revokeObjectURL(url);currentVRM=gltf.userData.vrm||null;currentRoot=currentVRM?currentVRM.scene:gltf.scene;if(!currentRoot)throw new Error('No scene found in this file');if(currentVRM)VRMUtils.rotateVRM0(currentVRM);scene.add(currentRoot);const box=new THREE.Box3().setFromObject(currentRoot);const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());currentRoot.position.x-=center.x;currentRoot.position.z-=center.z;controls.target.set(0,center.y,0);camera.position.set(0,center.y+size.y*.12,Math.max(2.2,size.y*1.8));controls.update();document.querySelector('#modelName').textContent=file.name;document.querySelector('#modelInfo').textContent=currentVRM?'VRM model loaded':'GLB model loaded';document.querySelector('#emptyHint').classList.add('hidden');buildAssets(currentVRM);buildControls(currentVRM||{scene:currentRoot});log('Loaded '+file.name+' — '+morphRows.length+' morph targets.');}catch(e){console.error(e);log('Import failed: '+e.message);alert('Could not load this model: '+e.message)}}
+document.querySelector('#importBtn').onclick=()=>document.querySelector('#fileInput').click();document.querySelector('#fileInput').onchange=e=>loadFile(e.target.files[0]);
+document.querySelector('#resetAll').onclick=()=>{if(!currentRoot)return;currentRoot.traverse(o=>{if(o.morphTargetInfluences)o.morphTargetInfluences.fill(0)});if(currentVRM?.expressionManager)for(const exp of currentVRM.expressionManager.expressions||[])currentVRM.expressionManager.setValue(exp.expressionName||exp.name,0);document.querySelectorAll('#properties input[type=range]').forEach(x=>x.value=0);document.querySelectorAll('#properties input[type=number]').forEach(x=>x.value=0);log('All blendshape and expression values reset.')};
+document.querySelector('#exportPreset').onclick=()=>{const data={format:'aster-blendshape-preset',version:1,model:document.querySelector('#modelName').textContent,morphTargets:morphRows.map(x=>({name:x.name,mesh:x.mesh,index:x.index})),expressions:expressionRows};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='aster-blendshape-preset.json';a.click();URL.revokeObjectURL(a.href);log('Blendshape preset exported as JSON. This is not a VRM export.')};
+document.querySelector('#search').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#properties .control').forEach(r=>r.classList.toggle('hidden',!r.textContent.toLowerCase().includes(q)))};
+document.querySelector('#assetSearch').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('.asset').forEach(r=>r.classList.toggle('hidden',!r.textContent.toLowerCase().includes(q)))};
+document.querySelector('#resetCamera').onclick=()=>{camera.position.set(0,1.35,3.5);controls.target.set(0,1,0);controls.update()};
+document.querySelector('#frameBtn').onclick=()=>{if(!currentRoot)return;const b=new THREE.Box3().setFromObject(currentRoot),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());controls.target.copy(c);camera.position.set(c.x,c.y+s.y*.12,c.z+Math.max(2,s.y*1.8));controls.update()};
+document.querySelector('#faceBtn').onclick=()=>{if(!currentRoot)return;const b=new THREE.Box3().setFromObject(currentRoot),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());controls.target.set(c.x,c.y+s.y*.28,c.z);camera.position.set(c.x,c.y+s.y*.28,c.z+Math.max(.55,s.y*.48));controls.update()};
+document.querySelector('#perspBtn').onclick=()=>{camera.fov=camera.fov===32?48:32;camera.updateProjectionMatrix()};
+window.mobilePanel=p=>{document.body.classList.remove('show-left','show-right');if(p==='left')document.body.classList.add('show-left');if(p==='right')document.body.classList.add('show-right')};
+</script>
+</body></html>
